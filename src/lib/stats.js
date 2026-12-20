@@ -39,7 +39,7 @@ export function projectFinance(p, payments, changes) {
 export function totalsByCurrency(projects, payments, changes) {
   const out = {}
   for (const p of projects) {
-    if (p.status === 'cancelled') continue
+    if (p.status === 'cancelled' || p.status === 'lead') continue
     const f = projectFinance(p, payments, changes)
     const c = (out[p.currency] ||= { contracted: 0, paid: 0, remaining: 0, overdue: 0, month: 0 })
     c.contracted += f.total

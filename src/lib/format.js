@@ -10,6 +10,14 @@ export function money(n, cur = 'USD') {
   }
 }
 
+export function money0(n, cur = 'USD') {
+  try {
+    return new Intl.NumberFormat('en-US', { style: 'currency', currency: cur, maximumFractionDigits: 0 }).format(Number(n) || 0)
+  } catch {
+    return `${Math.round(Number(n) || 0)} ${cur}`
+  }
+}
+
 export const today = () => new Date().toLocaleDateString('sv-SE')
 
 export function fmtDate(d) {

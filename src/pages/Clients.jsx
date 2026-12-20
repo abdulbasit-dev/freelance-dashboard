@@ -1,8 +1,9 @@
 import { useState } from 'react'
+import { Plus } from 'lucide-react'
 import { useData } from '../lib/data'
 import { money } from '../lib/format'
 import { clientFields } from '../lib/forms'
-import { Card, Empty, FormSheet, PageHeader } from '../components/ui'
+import { Empty, FormSheet, PageHeader } from '../components/ui'
 
 export default function Clients() {
   const { clients, projects, save, remove } = useData()
@@ -10,29 +11,34 @@ export default function Clients() {
 
   return (
     <>
-      <PageHeader title="Clients" right={<button className="btn primary" onClick={() => setForm({})}>+ New</button>} />
-      <Card className="list">
-        {clients.length === 0 && <Empty>No clients yet.</Empty>}
+      <PageHeader
+        title="Clients"
+        right={
+          <button className="btn primary" onClick={() => setForm({})}>
+            <Plus /> New client
+          </button>
+        }
+      />
+      <div className="rows">
+        {clients.length === 0 && <Empty>No clients yet. Add one here, then pick them when you create a project.</Empty>}
         {clients.map((c) => {
           const mine = projects.filter((p) => p.client_id === c.id)
           const totals = {}
           mine.forEach((p) => (totals[p.currency] = (totals[p.currency] || 0) + Number(p.total_price)))
           return (
             <div key={c.id} className="row clickable" onClick={() => setForm(c)}>
-              <div>
+              <div className="grow">
                 <strong>{c.name}</strong>
-                <div className="muted small">
-                  {[c.company, c.email, c.phone].filter(Boolean).join(' · ') || 'No contact details'}
-                </div>
+                <div className="sub">{[c.company, c.email, c.phone].filter(Boolean).join(', ') || 'No contact details'}</div>
               </div>
-              <div className="right small">
-                <div>{mine.length} project(s)</div>
-                <div className="muted">{Object.entries(totals).map(([cur, v]) => money(v, cur)).join(' + ')}</div>
+              <div className="right">
+                <div className="amt">{Object.entries(totals).map(([cur, v]) => money(v, cur)).join(' and ') || '0'}</div>
+                <div className="sub">{mine.length} project{mine.length === 1 ? '' : 's'}</div>
               </div>
             </div>
           )
         })}
-      </Card>
+      </div>
       {form && (
         <FormSheet
           title={form.id ? 'Edit client' : 'New client'}

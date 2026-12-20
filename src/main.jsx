@@ -1,8 +1,13 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
+import '@fontsource-variable/bodoni-moda/opsz.css'
+import '@fontsource-variable/hanken-grotesk/wght.css'
 import App from './App'
+import { applyTheme } from './lib/theme'
 import './styles.css'
+
+applyTheme()
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

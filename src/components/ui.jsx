@@ -1,54 +1,23 @@
 import { useEffect, useState } from 'react'
-
-export function Badge({ tone = 'gray', children }) {
-  return <span className={`badge ${tone}`}>{children}</span>
-}
-
-export const STATUS_TONE = {
-  lead: 'gray',
-  active: 'blue',
-  review: 'amber',
-  delivered: 'green',
-  support: 'violet',
-  paused: 'gray',
-  cancelled: 'red',
-  pending: 'amber',
-  paid: 'green',
-  open: 'red',
-  in_progress: 'blue',
-  resolved: 'green',
-  requested: 'amber',
-  approved: 'blue',
-  done: 'green',
-  rejected: 'red',
-}
+import { Monitor, Moon, Sun, X } from 'lucide-react'
+import { getTheme, setTheme } from '../lib/theme'
 
 export function StatusBadge({ s }) {
-  return <Badge tone={STATUS_TONE[s] || 'gray'}>{String(s).replace('_', ' ')}</Badge>
+  return <span className={`pill ${s}`}>{String(s).replace('_', ' ')}</span>
 }
 
 export function Card({ children, className = '', ...rest }) {
   return (
-    <div className={`card ${className}`} {...rest}>
+    <div className={className} {...rest}>
       {children}
-    </div>
-  )
-}
-
-export function Stat({ label, value, tone, sub }) {
-  return (
-    <div className={`stat ${tone || ''}`}>
-      <div className="stat-label">{label}</div>
-      <div className="stat-value">{value}</div>
-      {sub && <div className="stat-sub">{sub}</div>}
     </div>
   )
 }
 
 export function Progress({ pct }) {
   return (
-    <div className="progress" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}>
-      <div style={{ width: `${pct}%` }} />
+    <div className="meter" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}>
+      <i style={{ width: `${pct}%` }} />
     </div>
   )
 }
@@ -63,6 +32,38 @@ export function PageHeader({ title, right }) {
       <h1>{title}</h1>
       <div>{right}</div>
     </header>
+  )
+}
+
+export function Segmented({ value, onChange, options }) {
+  return (
+    <div className="seg" role="group">
+      {options.map((o) => (
+        <button key={o.value} className={value === o.value ? 'on' : ''} onClick={() => onChange(o.value)} aria-pressed={value === o.value} aria-label={o.label}>
+          {o.icon}
+          {o.text}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+export function ThemeSwitch() {
+  const [t, setT] = useState(getTheme)
+  const pick = (v) => {
+    setTheme(v)
+    setT(v)
+  }
+  return (
+    <Segmented
+      value={t}
+      onChange={pick}
+      options={[
+        { value: 'system', label: 'Match system', icon: <Monitor /> },
+        { value: 'light', label: 'Light', icon: <Sun /> },
+        { value: 'dark', label: 'Dark', icon: <Moon /> },
+      ]}
+    />
   )
 }
 
@@ -82,7 +83,7 @@ export function Sheet({ title, onClose, children }) {
         <div className="sheet-head">
           <h2>{title}</h2>
           <button className="icon-btn" onClick={onClose} aria-label="Close">
-            ✕
+            <X />
           </button>
         </div>
         {children}
@@ -91,8 +92,7 @@ export function Sheet({ title, onClose, children }) {
   )
 }
 
-const defaultsFor = (fields) =>
-  Object.fromEntries(fields.map((f) => [f.name, f.default ?? (f.type === 'tags' ? '' : '')]))
+const defaultsFor = (fields) => Object.fromEntries(fields.map((f) => [f.name, f.default ?? '']))
 
 export function FormSheet({ title, fields, initial, onSave, onClose, onDelete }) {
   const [v, setV] = useState(() => {
@@ -130,7 +130,7 @@ export function FormSheet({ title, fields, initial, onSave, onClose, onDelete })
       await onSave(out)
       onClose()
     } catch (ex) {
-      setErr(ex.message || 'Something went wrong')
+      setErr(ex.message || 'Something went wrong. Try again.')
     } finally {
       setBusy(false)
     }
@@ -171,7 +171,7 @@ export function FormSheet({ title, fields, initial, onSave, onClose, onDelete })
             )}
           </label>
         ))}
-        {err && <p className="error">{err}</p>}
+        {err && <p className="error" role="alert">{err}</p>}
         <div className="form-actions">
           {onDelete && initial?.id && (
             <button
@@ -204,16 +204,22 @@ export function FormSheet({ title, fields, initial, onSave, onClose, onDelete })
 export function BarChart({ data, format }) {
   const max = Math.max(...data.map((d) => d.value), 1)
   return (
-    <div className="bars">
-      {data.map((d) => (
-        <div key={d.key} className="bar-col" title={format(d.value)}>
-          <div className="bar-val">{d.value ? format(d.value, true) : ''}</div>
-          <div className="bar-track">
-            <div className="bar" style={{ height: `${(d.value / max) * 100}%` }} />
+    <div>
+      <div className="bars">
+        {data.map((d, i) => (
+          <div key={d.key} className={`bar-col ${i === data.length - 1 ? 'now' : ''}`} title={format(d.value)}>
+            <div className="bar-val">{d.value ? format(d.value, true) : ''}</div>
+            <div className="bar-track">
+              <div className="bar" style={{ height: `${(d.value / max) * 100}%` }} />
+            </div>
           </div>
-          <div className="bar-label">{d.label}</div>
-        </div>
-      ))}
+        ))}
+      </div>
+      <div className="bar-labels">
+        {data.map((d) => (
+          <span key={d.key}>{d.label}</span>
+        ))}
+      </div>
     </div>
   )
 }

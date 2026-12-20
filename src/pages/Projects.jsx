@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { Plus } from 'lucide-react'
 import { useData } from '../lib/data'
-import { money, fmtDate, today } from '../lib/format'
+import { fmtDate, money, today } from '../lib/format'
 import { projectFinance } from '../lib/stats'
 import { projectFields, STATUSES } from '../lib/forms'
-import { Card, Empty, FormSheet, PageHeader, Progress, StatusBadge } from '../components/ui'
+import { Empty, FormSheet, PageHeader, Progress, StatusBadge } from '../components/ui'
 
 export default function Projects() {
   const { projects, clients, payments, change_requests, save } = useData()
@@ -27,44 +28,49 @@ export default function Projects() {
 
   return (
     <>
-      <PageHeader title="Projects" right={<button className="btn primary" onClick={() => setAdding(true)}>+ New</button>} />
-      <input className="search" type="search" placeholder="Search title, client, who brought it…" value={q} onChange={(e) => setQ(e.target.value)} />
-      <div className="chips scroll">
+      <PageHeader
+        title="Projects"
+        right={
+          <button className="btn primary" onClick={() => setAdding(true)}>
+            <Plus /> New project
+          </button>
+        }
+      />
+      <input className="search" type="search" placeholder="Search by title, client or who brought it" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search projects" />
+      <div className="tabs" role="tablist">
         {['all', ...STATUSES].map((s) => (
-          <button key={s} className={`chip ${filter === s ? 'on' : ''}`} onClick={() => setFilter(s)}>
-            {s} {s === 'all' ? projects.length : projects.filter((p) => p.status === s).length}
+          <button key={s} role="tab" aria-selected={filter === s} className={filter === s ? 'on' : ''} onClick={() => setFilter(s)}>
+            {s}
+            <span className="n">{s === 'all' ? projects.length : projects.filter((p) => p.status === s).length}</span>
           </button>
         ))}
       </div>
 
-      {list.length === 0 && (
-        <Card>
-          <Empty>{projects.length ? 'No project matches.' : 'No projects yet. Tap “+ New” to add your first one.'}</Empty>
-        </Card>
-      )}
-
-      {list.map((p) => {
-        const f = projectFinance(p, payments, change_requests)
-        const client = cById[p.client_id]
-        return (
-          <Link key={p.id} to={`/projects/${p.id}`} className="card project-card">
-            <div className="between">
-              <h3>{p.title}</h3>
+      <div>
+        {list.length === 0 && <Empty>{projects.length ? 'No project matches. Clear the search or pick another status.' : 'No projects yet. Choose New project to add your first one.'}</Empty>}
+        {list.map((p) => {
+          const f = projectFinance(p, payments, change_requests)
+          const client = cById[p.client_id]
+          const who = [client?.name, p.brought_by ? `via ${p.brought_by}` : null].filter(Boolean).join(', ')
+          return (
+            <Link key={p.id} to={`/projects/${p.id}`} className="prow">
+              <div style={{ minWidth: 0 }}>
+                <div className="t">{p.title}</div>
+                <div className="sub">
+                  {who || 'No client yet'}
+                  {p.started_at ? `, started ${fmtDate(p.started_at)}` : ''}
+                </div>
+              </div>
               <StatusBadge s={p.status} />
-            </div>
-            <div className="muted small">
-              {client ? client.name : 'No client'}
-              {p.brought_by ? ` · via ${p.brought_by}` : ''}
-              {p.started_at ? ` · started ${fmtDate(p.started_at)}` : ''}
-            </div>
-            <Progress pct={f.pct} />
-            <div className="between small">
-              <span>{money(f.paid, p.currency)} paid</span>
-              <span className={f.overdue ? 'red-text' : 'muted'}>{f.remaining > 0 ? `${money(f.remaining, p.currency)} left` : 'fully paid'}</span>
-            </div>
-          </Link>
-        )
-      })}
+              <div className="money">
+                <span>{money(f.paid, p.currency)} of {money(f.total, p.currency)}</span>
+                <span className={`left ${f.overdue ? 'due' : ''}`}>{f.remaining > 0 ? `${money(f.remaining, p.currency)} left` : 'Paid in full'}</span>
+              </div>
+              <Progress pct={f.pct} />
+            </Link>
+          )
+        })}
+      </div>
 
       {adding && (
         <FormSheet

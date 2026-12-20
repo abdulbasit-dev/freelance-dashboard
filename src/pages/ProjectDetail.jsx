@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { ChevronLeft, Pencil, Plus } from 'lucide-react'
 import { useData } from '../lib/data'
 import { useVault } from '../lib/vault'
 import { supabase } from '../lib/supabase'
@@ -11,10 +12,11 @@ import {
   linkFields,
   paymentFields,
   projectFields,
+  SOURCES,
   ticketFields,
   timeFields,
 } from '../lib/forms'
-import { Card, Empty, FormSheet, PageHeader, Progress, Stat, StatusBadge } from '../components/ui'
+import { Empty, FormSheet, PageHeader, Progress, StatusBadge } from '../components/ui'
 
 const TABS = [
   ['overview', 'Overview'],
@@ -38,11 +40,11 @@ export default function ProjectDetail() {
   const fin = useMemo(() => (p ? projectFinance(p, d.payments, d.change_requests) : null), [p, d.payments, d.change_requests])
   if (!p) {
     return (
-      <Card>
+      <div>
         <Empty>
           Project not found. <Link to="/projects">Back to projects</Link>
         </Empty>
-      </Card>
+      </div>
     )
   }
   const client = d.clients.find((c) => c.id === p.client_id)
@@ -51,34 +53,42 @@ export default function ProjectDetail() {
 
   return (
     <>
+      <Link to="/projects" className="textlink" style={{ display: 'inline-flex', alignItems: 'center', gap: 2, marginBottom: 4 }}>
+        <ChevronLeft size={16} /> All projects
+      </Link>
       <PageHeader
         title={p.title}
         right={
           <button className="btn" onClick={() => setEditing(true)}>
-            Edit
+            <Pencil /> Edit
           </button>
         }
       />
-      <div className="between wrap">
+      <div style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
         <StatusBadge s={p.status} />
-        <Link to="/projects" className="muted small">
-          ← all projects
-        </Link>
+        <span className="sub">
+          {money(fin.paid, p.currency)} paid of {money(fin.total, p.currency)} ({Math.round(fin.pct)}%)
+        </span>
       </div>
-
-      <Card>
-        <div className="between">
-          <strong>{money(fin.paid, p.currency)} <span className="muted">of {money(fin.total, p.currency)}</span></strong>
-          <span className="muted">{Math.round(fin.pct)}%</span>
+      <Progress pct={fin.pct} />
+      <div className="figs four">
+        <div className="fig wait">
+          <b>{money(fin.remaining, p.currency)}</b>
+          <span>Left to receive</span>
         </div>
-        <Progress pct={fin.pct} />
-        <div className="grid stats small flat">
-          <Stat label="Left to receive" value={money(fin.remaining, p.currency)} tone="amber" />
-          <Stat label="Overdue" value={money(fin.overdue, p.currency)} tone={fin.overdue ? 'red' : ''} />
-          <Stat label="Not scheduled yet" value={money(fin.unscheduled, p.currency)} />
-          <Stat label="Effective rate" value={h ? `${money(fin.paid / h, p.currency)}/h` : '—'} sub={h ? `${h.toFixed(1)}h` : 'no time tracked'} />
+        <div className={`fig ${fin.overdue ? 'due' : ''}`}>
+          <b>{money(fin.overdue, p.currency)}</b>
+          <span>Overdue</span>
         </div>
-      </Card>
+        <div className="fig">
+          <b>{money(fin.unscheduled, p.currency)}</b>
+          <span>Not scheduled yet</span>
+        </div>
+        <div className="fig">
+          <b>{h ? `${money(fin.paid / h, p.currency)}/h` : 'No data'}</b>
+          <span>{h ? `Earned per hour over ${h.toFixed(1)}h` : 'Log time to see your rate'}</span>
+        </div>
+      </div>
 
       <div className="tabs" role="tablist">
         {TABS.map(([k, label]) => (
@@ -96,7 +106,7 @@ export default function ProjectDetail() {
           projectId={p.id}
           rows={mine(d.payments).sort((a, b) => (a.due_date || '9999').localeCompare(b.due_date || '9999'))}
           fields={paymentFields}
-          addLabel="+ Add payment"
+          addLabel="Add payment"
           empty="No payments yet. Split the price into installments to track what is left."
           prepare={(row) => ({ ...row, paid_at: row.status === 'paid' ? row.paid_at || today() : null })}
           render={(r) => (
@@ -105,7 +115,7 @@ export default function ProjectDetail() {
                 <strong>{r.label}</strong>
                 <div className="muted small">
                   {r.status === 'paid'
-                    ? `Paid ${fmtDate(r.paid_at)}${r.method ? ` · ${r.method}` : ''}`
+                    ? `Paid ${fmtDate(r.paid_at)}${r.method ? `, ${r.method}` : ''}`
                     : r.due_date
                       ? `Due ${fmtDate(r.due_date)} (${relDays(r.due_date)})`
                       : 'No due date'}
@@ -115,7 +125,7 @@ export default function ProjectDetail() {
                 <strong>{money(r.amount, p.currency)}</strong>
                 <div>
                   {r.status === 'pending' && r.due_date && r.due_date < today() ? (
-                    <span className="badge red">overdue</span>
+                    <span className="pill overdue">overdue</span>
                   ) : (
                     <StatusBadge s={r.status} />
                   )}
@@ -145,7 +155,7 @@ export default function ProjectDetail() {
           projectId={p.id}
           rows={mine(d.project_links)}
           fields={linkFields}
-          addLabel="+ Add link"
+          addLabel="Add link"
           empty="Add the live site, repo, staging, design files…"
           openUrl={(r) => r.url}
           render={(r) => (
@@ -171,7 +181,7 @@ export default function ProjectDetail() {
             projectId={p.id}
             rows={mine(d.support_tickets)}
             fields={ticketFields}
-            addLabel="+ New support ticket"
+            addLabel="New support ticket"
             empty="No support tickets. Log bugs or questions the client sends after delivery."
             prepare={(row) => ({
               ...row,
@@ -184,7 +194,7 @@ export default function ProjectDetail() {
                   <strong>{r.title}</strong>
                   <div className="muted small">
                     Opened {fmtDate(r.opened_at)}
-                    {r.resolved_at ? ` · resolved ${fmtDate(r.resolved_at)}` : ''}
+                    {r.resolved_at ? `, resolved ${fmtDate(r.resolved_at)}` : ''}
                   </div>
                 </div>
                 <StatusBadge s={r.status} />
@@ -200,7 +210,7 @@ export default function ProjectDetail() {
           projectId={p.id}
           rows={mine(d.change_requests)}
           fields={changeFields}
-          addLabel="+ New change request"
+          addLabel="New change request"
           empty="Scope changes the client asks for go here, with any extra cost."
           prepare={(row) => ({
             ...row,
@@ -213,7 +223,7 @@ export default function ProjectDetail() {
                 <strong>{r.title}</strong>
                 <div className="muted small">
                   Requested {fmtDate(r.requested_at)}
-                  {Number(r.extra_cost) > 0 ? ` · ${money(r.extra_cost, p.currency)} ${r.is_paid ? 'paid' : 'extra'}` : ' · no extra cost'}
+                  {Number(r.extra_cost) > 0 ? `, ${money(r.extra_cost, p.currency)} ${r.is_paid ? 'paid' : 'extra'}` : ', no extra cost'}
                 </div>
               </div>
               <StatusBadge s={r.status} />
@@ -231,7 +241,7 @@ export default function ProjectDetail() {
             rows={mine(d.time_entries).sort((a, b) => b.entry_date.localeCompare(a.entry_date))}
             fields={timeFields}
             defaults={{ entry_date: today() }}
-            addLabel="+ Log time"
+            addLabel="Log time"
             empty="Log hours to see what you really earn per hour."
             render={(r) => (
               <>
@@ -273,8 +283,8 @@ export default function ProjectDetail() {
 
 function Overview({ p, client }) {
   const rows = [
-    ['Client', client ? `${client.name}${client.company ? ` · ${client.company}` : ''}` : '—'],
-    ['Came from', p.source],
+    ['Client', client ? `${client.name}${client.company ? `, ${client.company}` : ''}` : '—'],
+    ['Came from', SOURCES.find((x) => x.value === p.source)?.label.split(' (')[0] || '—'],
     ['Brought by', p.brought_by || '—'],
     ['Started', fmtDate(p.started_at)],
     ['Deadline', p.due_at ? `${fmtDate(p.due_at)} (${relDays(p.due_at)})` : '—'],
@@ -282,8 +292,8 @@ function Overview({ p, client }) {
     ['Free support until', fmtDate(p.support_until)],
   ]
   return (
-    <Card>
-      {p.description && <p className="pre">{p.description}</p>}
+    <div>
+      {p.description && <p className="pre" style={{ margin: "18px 0 14px" }}>{p.description}</p>}
       <dl className="kv">
         {rows.map(([k, v]) => (
           <div key={k}>
@@ -295,7 +305,7 @@ function Overview({ p, client }) {
       {p.tech_stack?.length > 0 && (
         <div className="chips">
           {p.tech_stack.map((t) => (
-            <span key={t} className="chip static">
+            <span key={t} className="tag">
               {t}
             </span>
           ))}
@@ -304,17 +314,17 @@ function Overview({ p, client }) {
       {client && (client.email || client.phone) && (
         <p className="small">
           {client.email && <a href={`mailto:${client.email}`}>{client.email}</a>}
-          {client.email && client.phone && ' · '}
+          {client.email && client.phone && ', '}
           {client.phone && <a href={`tel:${client.phone}`}>{client.phone}</a>}
         </p>
       )}
       {p.notes && (
         <>
-          <h4>Private notes</h4>
+          <h4 style={{ margin: '22px 0 6px', fontWeight: 600 }}>Private notes</h4>
           <p className="pre muted">{p.notes}</p>
         </>
       )}
-    </Card>
+    </div>
   )
 }
 
@@ -324,10 +334,12 @@ function RecordList({ table, projectId, rows, fields, render, addLabel, empty, p
   const [form, setForm] = useState(null)
   return (
     <>
-      <button className="btn primary block" onClick={() => setForm({})}>
-        {addLabel}
-      </button>
-      <Card className="list">
+      <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '16px 0 14px' }}>
+        <button className="btn" onClick={() => setForm({})}>
+          <Plus /> {addLabel}
+        </button>
+      </div>
+      <div className="rows" style={{ borderTop: 0 }}>
         {rows.length === 0 && <Empty>{empty}</Empty>}
         {rows.map((r) => (
           <div key={r.id} className="row clickable" onClick={() => setForm(r)}>
@@ -346,7 +358,7 @@ function RecordList({ table, projectId, rows, fields, render, addLabel, empty, p
             {extra?.(r)}
           </div>
         ))}
-      </Card>
+      </div>
       {form && (
         <FormSheet
           title={form.id ? 'Edit' : 'Add'}
@@ -386,7 +398,7 @@ function Access({ project, rows }) {
 
   if (!vault.unlocked) {
     return (
-      <Card>
+      <div>
         <h3>Unlock the vault</h3>
         <p className="muted small">
           Passwords are encrypted in your browser with this passphrase before they reach the database. It is never stored.
@@ -400,7 +412,7 @@ function Access({ project, rows }) {
           {err && <p className="error">{err}</p>}
           <button className="btn primary">Unlock</button>
         </form>
-      </Card>
+      </div>
     )
   }
 
@@ -434,15 +446,15 @@ function Access({ project, rows }) {
 
   return (
     <>
-      <div className="between">
-        <button className="btn primary grow" onClick={() => openEdit(null)}>
-          + Add access
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, padding: '16px 0 14px' }}>
+        <button className="btn" onClick={() => openEdit(null)}>
+          <Plus /> Add access
         </button>
         <button className="btn" onClick={vault.lock}>
           Lock
         </button>
       </div>
-      <Card className="list">
+      <div className="rows" style={{ borderTop: 0 }}>
         {rows.length === 0 && <Empty>Hosting, admin panels, databases — kept encrypted.</Empty>}
         {rows.map((r) => (
           <div key={r.id} className="row clickable" onClick={() => openEdit(r)}>
@@ -471,7 +483,7 @@ function Access({ project, rows }) {
             </div>
           </div>
         ))}
-      </Card>
+      </div>
       {form && (
         <FormSheet
           title={form.id ? 'Edit access' : 'Add access'}
@@ -535,19 +547,19 @@ function Files({ project, rows }) {
 
   return (
     <>
-      <label className="btn primary block file-btn">
-        {busy ? 'Uploading…' : '+ Upload file (contract, brief, invoice…)'}
+      <label className="btn file-btn" style={{ margin: '16px 0 14px' }}>
+        {busy ? 'Uploading…' : 'Upload a file (contract, brief, invoice)'}
         <input type="file" hidden onChange={upload} disabled={busy} />
       </label>
       {err && <p className="error">{err}</p>}
-      <Card className="list">
+      <div className="rows" style={{ borderTop: 0 }}>
         {rows.length === 0 && <Empty>Keep contracts, briefs and invoices with the project. 50 MB max per file.</Empty>}
         {rows.map((r) => (
           <div key={r.id} className="row">
             <div className="grow">
               <strong className="ellipsis">{r.name}</strong>
               <div className="muted small">
-                {size(r.size_bytes || 0)} · {fmtDate(r.created_at.slice(0, 10))}
+                {size(r.size_bytes || 0)}, {fmtDate(r.created_at.slice(0, 10))}
               </div>
             </div>
             <div className="actions">
@@ -560,7 +572,7 @@ function Files({ project, rows }) {
             </div>
           </div>
         ))}
-      </Card>
+      </div>
     </>
   )
 }

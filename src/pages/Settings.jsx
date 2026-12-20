@@ -1,7 +1,9 @@
+import { Link } from 'react-router-dom'
+import { ListChecks } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useData } from '../lib/data'
 import { useVault } from '../lib/vault'
-import { Card, PageHeader } from '../components/ui'
+import { PageHeader, ThemeSwitch } from '../components/ui'
 
 export default function Settings() {
   const d = useData()
@@ -10,11 +12,9 @@ export default function Settings() {
   function exportJson() {
     // Credentials are exported still encrypted.
     const out = {}
-    for (const k of ['clients', 'projects', 'payments', 'project_links', 'credentials', 'support_tickets', 'change_requests', 'time_entries', 'project_files'])
-      out[k] = d[k]
-    const blob = new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' })
+    for (const k of ['clients', 'projects', 'payments', 'project_links', 'credentials', 'support_tickets', 'change_requests', 'time_entries', 'project_files']) out[k] = d[k]
     const a = document.createElement('a')
-    a.href = URL.createObjectURL(blob)
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' }))
     a.download = `freelance-backup-${new Date().toLocaleDateString('sv-SE')}.json`
     a.click()
     URL.revokeObjectURL(a.href)
@@ -33,37 +33,54 @@ export default function Settings() {
 
   return (
     <>
-      <PageHeader title="More" />
-      <Card>
-        <h3>Account</h3>
-        <p className="muted">{d.user.email}</p>
-        <button className="btn block" onClick={() => supabase.auth.signOut()}>
-          Sign out
-        </button>
-      </Card>
-      <Card>
-        <h3>Vault</h3>
-        <p className="muted small">{vault.unlocked ? 'Unlocked for this session.' : 'Locked. Open any project’s Access tab to unlock.'}</p>
-        {vault.unlocked && (
-          <button className="btn block" onClick={vault.lock}>
-            Lock now
+      <PageHeader title="Settings" />
+      <div className="rows">
+        <Link to="/features" className="row">
+          <span className="lead"><ListChecks /></span>
+          <div className="grow">
+            <strong>Features</strong>
+            <div className="sub">What this dashboard does, and ideas for what to add next</div>
+          </div>
+        </Link>
+        <div className="row">
+          <div className="grow">
+            <strong>Appearance</strong>
+            <div className="sub">Light, dark, or follow your device</div>
+          </div>
+          <ThemeSwitch />
+        </div>
+        <div className="row">
+          <div className="grow">
+            <strong>Password vault</strong>
+            <div className="sub">{vault.unlocked ? 'Unlocked for this session.' : 'Locked. Open a project’s Access tab to unlock it.'}</div>
+          </div>
+          {vault.unlocked && (
+            <button className="btn small" onClick={vault.lock}>
+              Lock now
+            </button>
+          )}
+        </div>
+        <div className="row">
+          <div className="grow">
+            <strong>Backup</strong>
+            <div className="sub">Saved passwords stay encrypted in the export</div>
+          </div>
+          <div className="actions">
+            <button className="btn small" onClick={exportJson}>Full backup</button>
+            <button className="btn small" onClick={exportCsv}>Projects CSV</button>
+          </div>
+        </div>
+        <div className="row">
+          <div className="grow">
+            <strong>Signed in as</strong>
+            <div className="sub">{d.user.email}</div>
+          </div>
+          <button className="btn small" onClick={() => supabase.auth.signOut()}>
+            Sign out
           </button>
-        )}
-      </Card>
-      <Card>
-        <h3>Backup</h3>
-        <p className="muted small">Passwords stay encrypted in the export.</p>
-        <button className="btn block" onClick={exportJson}>
-          Download full backup (JSON)
-        </button>
-        <button className="btn block" onClick={exportCsv}>
-          Export projects (CSV)
-        </button>
-      </Card>
-      <Card>
-        <h3>Install on your phone</h3>
-        <p className="muted small">Open this site in Safari or Chrome, then “Add to Home Screen” for an app-like icon.</p>
-      </Card>
+        </div>
+      </div>
+      <p className="sub" style={{ marginTop: 18 }}>Tip: in your phone’s browser, choose Add to Home Screen to use this like an app.</p>
     </>
   )
 }

@@ -21,9 +21,15 @@ export default function Login() {
 
   return (
     <div className="login">
-      <form onSubmit={submit} className="card login-card">
-        <div className="brand big">basit<span>.dash</span></div>
-        <p className="muted">Your freelance command center.</p>
+      <div className="login-art">
+        <div className="wordmark">
+          Basit
+          <small>Your freelance desk</small>
+        </div>
+        <h1>What you are owed, what is due, and who asked for what.</h1>
+      </div>
+      <form onSubmit={submit} className="login-form">
+        <h2>Sign in</h2>
         <label>
           <span>Username</span>
           <input
@@ -41,11 +47,15 @@ export default function Login() {
           <span>Password</span>
           <input type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
         </label>
-        {err && <p className="error" role="alert">{err}</p>}
+        {err && (
+          <p className="error" role="alert">
+            {err}
+          </p>
+        )}
         <button className="btn primary block" disabled={busy}>
           {busy ? 'Signing in…' : 'Sign in'}
         </button>
-        <p className="muted small center-text">You stay signed in on this device for a year.</p>
+        <p className="muted small">You stay signed in on this device for a year.</p>
       </form>
     </div>
   )
