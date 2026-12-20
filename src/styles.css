@@ -168,3 +168,4 @@ label.check { flex-direction: row; align-items: center; justify-content: space-b
   .sheet-backdrop { align-items: center; }
   .sheet { border-radius: 20px; }
 }
+.center-text { text-align: center; margin: 0; }

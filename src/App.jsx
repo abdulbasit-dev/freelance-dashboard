@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Navigate, Route, Routes } from 'react-router-dom'
-import { supabase } from './lib/supabase'
+import { supabase, sessionExpired } from './lib/supabase'
 import { DataProvider, useData } from './lib/data'
 import { VaultProvider } from './lib/vault'
 import Login from './pages/Login'
@@ -60,7 +60,12 @@ export default function App() {
   const [session, setSession] = useState(undefined)
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => setSession(data.session))
+    supabase.auth.getSession().then(({ data }) => {
+      if (data.session && sessionExpired()) {
+        supabase.auth.signOut()
+        setSession(null)
+      } else setSession(data.session)
+    })
     const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s))
     return () => data.subscription.unsubscribe()
   }, [])
