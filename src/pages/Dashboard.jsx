@@ -34,8 +34,8 @@ export default function Dashboard() {
   const upcoming = pending.filter((p) => !(p.due_date && p.due_date < today())).slice(0, 5)
 
   const deadlines = projects
-    .filter((p) => ['active', 'review'].includes(p.status) && p.due_date)
-    .sort((a, b) => a.due_date.localeCompare(b.due_date))
+    .filter((p) => ['active', 'review'].includes(p.status) && p.due_at)
+    .sort((a, b) => a.due_at.localeCompare(b.due_at))
     .slice(0, 4)
 
   const supportEnding = projects.filter((p) => p.support_until && daysFromToday(p.support_until) >= 0 && daysFromToday(p.support_until) <= 14)
