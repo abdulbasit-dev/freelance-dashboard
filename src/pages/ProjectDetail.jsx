@@ -1,0 +1,566 @@
+import { useMemo, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useData } from '../lib/data'
+import { useVault } from '../lib/vault'
+import { supabase } from '../lib/supabase'
+import { decryptText, encryptText } from '../lib/crypto'
+import { fmtDate, hours, money, relDays, today } from '../lib/format'
+import { hoursForProject, projectFinance } from '../lib/stats'
+import {
+  changeFields,
+  linkFields,
+  paymentFields,
+  projectFields,
+  ticketFields,
+  timeFields,
+} from '../lib/forms'
+import { Card, Empty, FormSheet, PageHeader, Progress, Stat, StatusBadge } from '../components/ui'
+
+const TABS = [
+  ['overview', 'Overview'],
+  ['payments', 'Payments'],
+  ['links', 'Links'],
+  ['access', 'Access'],
+  ['support', 'Support'],
+  ['changes', 'Changes'],
+  ['time', 'Time'],
+  ['files', 'Files'],
+]
+
+export default function ProjectDetail() {
+  const { id } = useParams()
+  const nav = useNavigate()
+  const d = useData()
+  const [tab, setTab] = useState('overview')
+  const [editing, setEditing] = useState(false)
+  const p = d.projects.find((x) => x.id === id)
+
+  const fin = useMemo(() => (p ? projectFinance(p, d.payments, d.change_requests) : null), [p, d.payments, d.change_requests])
+  if (!p) {
+    return (
+      <Card>
+        <Empty>
+          Project not found. <Link to="/projects">Back to projects</Link>
+        </Empty>
+      </Card>
+    )
+  }
+  const client = d.clients.find((c) => c.id === p.client_id)
+  const h = hoursForProject(p.id, d.time_entries)
+  const mine = (rows) => rows.filter((r) => r.project_id === p.id)
+
+  return (
+    <>
+      <PageHeader
+        title={p.title}
+        right={
+          <button className="btn" onClick={() => setEditing(true)}>
+            Edit
+          </button>
+        }
+      />
+      <div className="between wrap">
+        <StatusBadge s={p.status} />
+        <Link to="/projects" className="muted small">
+          ← all projects
+        </Link>
+      </div>
+
+      <Card>
+        <div className="between">
+          <strong>{money(fin.paid, p.currency)} <span className="muted">of {money(fin.total, p.currency)}</span></strong>
+          <span className="muted">{Math.round(fin.pct)}%</span>
+        </div>
+        <Progress pct={fin.pct} />
+        <div className="grid stats small flat">
+          <Stat label="Left to receive" value={money(fin.remaining, p.currency)} tone="amber" />
+          <Stat label="Overdue" value={money(fin.overdue, p.currency)} tone={fin.overdue ? 'red' : ''} />
+          <Stat label="Not scheduled yet" value={money(fin.unscheduled, p.currency)} />
+          <Stat label="Effective rate" value={h ? `${money(fin.paid / h, p.currency)}/h` : '—'} sub={h ? `${h.toFixed(1)}h` : 'no time tracked'} />
+        </div>
+      </Card>
+
+      <div className="tabs" role="tablist">
+        {TABS.map(([k, label]) => (
+          <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'overview' && <Overview p={p} client={client} />}
+
+      {tab === 'payments' && (
+        <RecordList
+          table="payments"
+          projectId={p.id}
+          rows={mine(d.payments).sort((a, b) => (a.due_date || '9999').localeCompare(b.due_date || '9999'))}
+          fields={paymentFields}
+          addLabel="+ Add payment"
+          empty="No payments yet. Split the price into installments to track what is left."
+          prepare={(row) => ({ ...row, paid_at: row.status === 'paid' ? row.paid_at || today() : null })}
+          render={(r) => (
+            <>
+              <div>
+                <strong>{r.label}</strong>
+                <div className="muted small">
+                  {r.status === 'paid'
+                    ? `Paid ${fmtDate(r.paid_at)}${r.method ? ` · ${r.method}` : ''}`
+                    : r.due_date
+                      ? `Due ${fmtDate(r.due_date)} (${relDays(r.due_date)})`
+                      : 'No due date'}
+                </div>
+              </div>
+              <div className="right">
+                <strong>{money(r.amount, p.currency)}</strong>
+                <div>
+                  {r.status === 'pending' && r.due_date && r.due_date < today() ? (
+                    <span className="badge red">overdue</span>
+                  ) : (
+                    <StatusBadge s={r.status} />
+                  )}
+                </div>
+              </div>
+            </>
+          )}
+          extra={(r) =>
+            r.status === 'pending' && (
+              <button
+                className="btn small"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  d.save('payments', { id: r.id, status: 'paid', paid_at: today() })
+                }}
+              >
+                Mark paid
+              </button>
+            )
+          }
+        />
+      )}
+
+      {tab === 'links' && (
+        <RecordList
+          table="project_links"
+          projectId={p.id}
+          rows={mine(d.project_links)}
+          fields={linkFields}
+          addLabel="+ Add link"
+          empty="Add the live site, repo, staging, design files…"
+          openUrl={(r) => r.url}
+          render={(r) => (
+            <div>
+              <strong>{r.label}</strong>
+              <div className="muted small ellipsis">{r.url}</div>
+            </div>
+          )}
+        />
+      )}
+
+      {tab === 'access' && <Access project={p} rows={mine(d.credentials)} />}
+
+      {tab === 'support' && (
+        <>
+          {p.support_until && (
+            <p className="muted small">
+              Free support {p.support_until >= today() ? 'ends' : 'ended'} {fmtDate(p.support_until)} ({relDays(p.support_until)})
+            </p>
+          )}
+          <RecordList
+            table="support_tickets"
+            projectId={p.id}
+            rows={mine(d.support_tickets)}
+            fields={ticketFields}
+            addLabel="+ New support ticket"
+            empty="No support tickets. Log bugs or questions the client sends after delivery."
+            prepare={(row) => ({
+              ...row,
+              opened_at: row.opened_at || today(),
+              resolved_at: row.status === 'resolved' ? row.resolved_at || today() : null,
+            })}
+            render={(r) => (
+              <>
+                <div>
+                  <strong>{r.title}</strong>
+                  <div className="muted small">
+                    Opened {fmtDate(r.opened_at)}
+                    {r.resolved_at ? ` · resolved ${fmtDate(r.resolved_at)}` : ''}
+                  </div>
+                </div>
+                <StatusBadge s={r.status} />
+              </>
+            )}
+          />
+        </>
+      )}
+
+      {tab === 'changes' && (
+        <RecordList
+          table="change_requests"
+          projectId={p.id}
+          rows={mine(d.change_requests)}
+          fields={changeFields}
+          addLabel="+ New change request"
+          empty="Scope changes the client asks for go here, with any extra cost."
+          prepare={(row) => ({
+            ...row,
+            requested_at: row.requested_at || today(),
+            completed_at: row.status === 'done' ? row.completed_at || today() : null,
+          })}
+          render={(r) => (
+            <>
+              <div>
+                <strong>{r.title}</strong>
+                <div className="muted small">
+                  Requested {fmtDate(r.requested_at)}
+                  {Number(r.extra_cost) > 0 ? ` · ${money(r.extra_cost, p.currency)} ${r.is_paid ? 'paid' : 'extra'}` : ' · no extra cost'}
+                </div>
+              </div>
+              <StatusBadge s={r.status} />
+            </>
+          )}
+        />
+      )}
+
+      {tab === 'time' && (
+        <>
+          <p className="muted small">Total tracked: {hours(h * 60)}</p>
+          <RecordList
+            table="time_entries"
+            projectId={p.id}
+            rows={mine(d.time_entries).sort((a, b) => b.entry_date.localeCompare(a.entry_date))}
+            fields={timeFields}
+            defaults={{ entry_date: today() }}
+            addLabel="+ Log time"
+            empty="Log hours to see what you really earn per hour."
+            render={(r) => (
+              <>
+                <div>
+                  <strong>{r.note || 'Work session'}</strong>
+                  <div className="muted small">{fmtDate(r.entry_date)}</div>
+                </div>
+                <strong>{hours(r.minutes)}</strong>
+              </>
+            )}
+          />
+        </>
+      )}
+
+      {tab === 'files' && <Files project={p} rows={mine(d.project_files)} />}
+
+      {editing && (
+        <FormSheet
+          title="Edit project"
+          fields={projectFields(d.clients)}
+          initial={p}
+          onClose={() => setEditing(false)}
+          onSave={(row) =>
+            d.save('projects', {
+              ...row,
+              client_id: row.client_id || null,
+              finished_at: row.status === 'delivered' && !row.finished_at ? today() : row.finished_at,
+            })
+          }
+          onDelete={async (pid) => {
+            await d.remove('projects', pid)
+            nav('/projects')
+          }}
+        />
+      )}
+    </>
+  )
+}
+
+function Overview({ p, client }) {
+  const rows = [
+    ['Client', client ? `${client.name}${client.company ? ` · ${client.company}` : ''}` : '—'],
+    ['Came from', p.source],
+    ['Brought by', p.brought_by || '—'],
+    ['Started', fmtDate(p.started_at)],
+    ['Deadline', p.due_at ? `${fmtDate(p.due_at)} (${relDays(p.due_at)})` : '—'],
+    ['Finished', fmtDate(p.finished_at)],
+    ['Free support until', fmtDate(p.support_until)],
+  ]
+  return (
+    <Card>
+      {p.description && <p className="pre">{p.description}</p>}
+      <dl className="kv">
+        {rows.map(([k, v]) => (
+          <div key={k}>
+            <dt>{k}</dt>
+            <dd>{v}</dd>
+          </div>
+        ))}
+      </dl>
+      {p.tech_stack?.length > 0 && (
+        <div className="chips">
+          {p.tech_stack.map((t) => (
+            <span key={t} className="chip static">
+              {t}
+            </span>
+          ))}
+        </div>
+      )}
+      {client && (client.email || client.phone) && (
+        <p className="small">
+          {client.email && <a href={`mailto:${client.email}`}>{client.email}</a>}
+          {client.email && client.phone && ' · '}
+          {client.phone && <a href={`tel:${client.phone}`}>{client.phone}</a>}
+        </p>
+      )}
+      {p.notes && (
+        <>
+          <h4>Private notes</h4>
+          <p className="pre muted">{p.notes}</p>
+        </>
+      )}
+    </Card>
+  )
+}
+
+// Generic list of child records with add / edit / delete.
+function RecordList({ table, projectId, rows, fields, render, addLabel, empty, prepare, defaults, openUrl, extra }) {
+  const { save, remove } = useData()
+  const [form, setForm] = useState(null)
+  return (
+    <>
+      <button className="btn primary block" onClick={() => setForm({})}>
+        {addLabel}
+      </button>
+      <Card className="list">
+        {rows.length === 0 && <Empty>{empty}</Empty>}
+        {rows.map((r) => (
+          <div key={r.id} className="row clickable" onClick={() => setForm(r)}>
+            {render(r)}
+            {openUrl && (
+              <a
+                className="btn small"
+                href={openUrl(r)}
+                target="_blank"
+                rel="noreferrer noopener"
+                onClick={(e) => e.stopPropagation()}
+              >
+                Open
+              </a>
+            )}
+            {extra?.(r)}
+          </div>
+        ))}
+      </Card>
+      {form && (
+        <FormSheet
+          title={form.id ? 'Edit' : 'Add'}
+          fields={fields}
+          initial={form.id ? form : defaults}
+          onClose={() => setForm(null)}
+          onSave={(row) => save(table, { ...(prepare ? prepare(row) : row), project_id: projectId })}
+          onDelete={(rid) => remove(table, rid)}
+        />
+      )}
+    </>
+  )
+}
+
+function Access({ project, rows }) {
+  const { save, remove } = useData()
+  const vault = useVault()
+  const [pass, setPass] = useState('')
+  const [err, setErr] = useState('')
+  const [form, setForm] = useState(null)
+  const [shown, setShown] = useState({})
+
+  async function unlock(e) {
+    e.preventDefault()
+    setErr('')
+    const probe = rows.find((r) => r.secret_encrypted)
+    if (probe) {
+      try {
+        await decryptText(pass, probe.secret_encrypted)
+      } catch {
+        return setErr('Wrong passphrase.')
+      }
+    }
+    vault.unlock(pass)
+    setPass('')
+  }
+
+  if (!vault.unlocked) {
+    return (
+      <Card>
+        <h3>Unlock the vault</h3>
+        <p className="muted small">
+          Passwords are encrypted in your browser with this passphrase before they reach the database. It is never stored.
+          If you forget it, the saved passwords cannot be recovered. Use the same passphrase everywhere.
+        </p>
+        <form onSubmit={unlock} className="form">
+          <label>
+            <span>Vault passphrase</span>
+            <input type="password" required minLength={8} value={pass} onChange={(e) => setPass(e.target.value)} autoComplete="off" />
+          </label>
+          {err && <p className="error">{err}</p>}
+          <button className="btn primary">Unlock</button>
+        </form>
+      </Card>
+    )
+  }
+
+  async function reveal(r) {
+    if (shown[r.id] !== undefined) return setShown((s) => ({ ...s, [r.id]: undefined }))
+    try {
+      const v = r.secret_encrypted ? await decryptText(vault.pass, r.secret_encrypted) : ''
+      setShown((s) => ({ ...s, [r.id]: v }))
+    } catch {
+      alert('Could not decrypt — was this saved with a different passphrase?')
+    }
+  }
+
+  async function openEdit(r) {
+    if (!r) return setForm({})
+    try {
+      const secret = r.secret_encrypted ? await decryptText(vault.pass, r.secret_encrypted) : ''
+      setForm({ ...r, secret })
+    } catch {
+      alert('Could not decrypt this entry with the current passphrase.')
+    }
+  }
+
+  const fields = [
+    { name: 'label', label: 'What is it?', required: true, placeholder: 'cPanel, Hosting, Admin panel, DB…' },
+    { name: 'url', label: 'Login URL', type: 'url' },
+    { name: 'username', label: 'Username / email' },
+    { name: 'secret', label: 'Password / token', type: 'password' },
+    { name: 'notes', label: 'Notes', type: 'textarea' },
+  ]
+
+  return (
+    <>
+      <div className="between">
+        <button className="btn primary grow" onClick={() => openEdit(null)}>
+          + Add access
+        </button>
+        <button className="btn" onClick={vault.lock}>
+          Lock
+        </button>
+      </div>
+      <Card className="list">
+        {rows.length === 0 && <Empty>Hosting, admin panels, databases — kept encrypted.</Empty>}
+        {rows.map((r) => (
+          <div key={r.id} className="row clickable" onClick={() => openEdit(r)}>
+            <div className="grow">
+              <strong>{r.label}</strong>
+              <div className="muted small">{r.username || '—'}</div>
+              {shown[r.id] !== undefined && <code className="secret">{shown[r.id] || '(empty)'}</code>}
+            </div>
+            <div className="actions" onClick={(e) => e.stopPropagation()}>
+              <button className="btn small" onClick={() => reveal(r)}>
+                {shown[r.id] !== undefined ? 'Hide' : 'Show'}
+              </button>
+              <button
+                className="btn small"
+                onClick={async () => {
+                  try {
+                    const v = await decryptText(vault.pass, r.secret_encrypted)
+                    await navigator.clipboard.writeText(v)
+                  } catch {
+                    alert('Could not copy.')
+                  }
+                }}
+              >
+                Copy
+              </button>
+            </div>
+          </div>
+        ))}
+      </Card>
+      {form && (
+        <FormSheet
+          title={form.id ? 'Edit access' : 'Add access'}
+          fields={fields}
+          initial={form.id ? form : {}}
+          onClose={() => setForm(null)}
+          onSave={async ({ secret, ...row }) => {
+            const secret_encrypted = secret ? await encryptText(vault.pass, secret) : null
+            await save('credentials', { ...row, secret_encrypted, project_id: project.id })
+          }}
+          onDelete={(id) => remove('credentials', id)}
+        />
+      )}
+    </>
+  )
+}
+
+function Files({ project, rows }) {
+  const { user, save, remove } = useData()
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+
+  async function upload(e) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    setBusy(true)
+    setErr('')
+    try {
+      const safe = file.name.replace(/[^\w.-]+/g, '_')
+      const path = `${user.id}/${project.id}/${Date.now()}-${safe}`
+      const { error } = await supabase.storage.from('project-files').upload(path, file, { contentType: file.type || undefined })
+      if (error) throw error
+      await save('project_files', {
+        project_id: project.id,
+        name: file.name,
+        storage_path: path,
+        size_bytes: file.size,
+        mime_type: file.type || null,
+      })
+    } catch (ex) {
+      setErr(ex.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function open(r) {
+    const { data, error } = await supabase.storage.from('project-files').createSignedUrl(r.storage_path, 120)
+    if (error) return setErr(error.message)
+    window.open(data.signedUrl, '_blank', 'noopener')
+  }
+
+  async function del(r) {
+    if (!confirm(`Delete ${r.name}?`)) return
+    await supabase.storage.from('project-files').remove([r.storage_path])
+    await remove('project_files', r.id)
+  }
+
+  const size = (n) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`)
+
+  return (
+    <>
+      <label className="btn primary block file-btn">
+        {busy ? 'Uploading…' : '+ Upload file (contract, brief, invoice…)'}
+        <input type="file" hidden onChange={upload} disabled={busy} />
+      </label>
+      {err && <p className="error">{err}</p>}
+      <Card className="list">
+        {rows.length === 0 && <Empty>Keep contracts, briefs and invoices with the project. 50 MB max per file.</Empty>}
+        {rows.map((r) => (
+          <div key={r.id} className="row">
+            <div className="grow">
+              <strong className="ellipsis">{r.name}</strong>
+              <div className="muted small">
+                {size(r.size_bytes || 0)} · {fmtDate(r.created_at.slice(0, 10))}
+              </div>
+            </div>
+            <div className="actions">
+              <button className="btn small" onClick={() => open(r)}>
+                Open
+              </button>
+              <button className="btn small danger" onClick={() => del(r)}>
+                ✕
+              </button>
+            </div>
+          </div>
+        ))}
+      </Card>
+    </>
+  )
+}
