@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Monitor, Moon, Sun, X } from 'lucide-react'
 import { getTheme, setTheme } from '../lib/theme'
+import { alertError, confirmDelete, toast } from '../lib/alerts'
 
 export function StatusBadge({ s }) {
   return <span className={`pill ${s}`}>{String(s).replace('_', ' ')}</span>
@@ -104,14 +105,12 @@ export function FormSheet({ title, fields, initial, onSave, onClose, onDelete })
     return base
   })
   const [busy, setBusy] = useState(false)
-  const [err, setErr] = useState('')
 
   const set = (k, val) => setV((s) => ({ ...s, [k]: val }))
 
   async function submit(e) {
     e.preventDefault()
     setBusy(true)
-    setErr('')
     try {
       const out = {}
       for (const f of fields) {
@@ -128,9 +127,10 @@ export function FormSheet({ title, fields, initial, onSave, onClose, onDelete })
       }
       if (initial?.id) out.id = initial.id
       await onSave(out)
+      toast(initial?.id ? 'Changes saved' : 'Added')
       onClose()
     } catch (ex) {
-      setErr(ex.message || 'Something went wrong. Try again.')
+      alertError(ex.message || 'Try again.', 'Could not save')
     } finally {
       setBusy(false)
     }
@@ -171,20 +171,20 @@ export function FormSheet({ title, fields, initial, onSave, onClose, onDelete })
             )}
           </label>
         ))}
-        {err && <p className="error" role="alert">{err}</p>}
         <div className="form-actions">
           {onDelete && initial?.id && (
             <button
               type="button"
               className="btn danger"
               onClick={async () => {
-                if (!confirm('Delete this permanently?')) return
+                if (!(await confirmDelete('This will be deleted permanently.'))) return
                 setBusy(true)
                 try {
                   await onDelete(initial.id)
+                  toast('Deleted')
                   onClose()
                 } catch (ex) {
-                  setErr(ex.message)
+                  alertError(ex.message, 'Could not delete')
                   setBusy(false)
                 }
               }}

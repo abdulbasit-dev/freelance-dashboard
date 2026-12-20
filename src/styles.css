@@ -311,3 +311,21 @@ h4 { font-size: 1rem; }
 .login-art h1, .countdown { font-weight: 800; }
 .nav a.active, .nav a[aria-current] { text-shadow: none; }
 .btn.primary { box-shadow: 0 0 24px rgba(103, 220, 255, 0.18); }
+
+/* SweetAlert2, themed */
+.swal2-container { z-index: 2000; }
+.swal-popup { background: var(--panel) !important; color: var(--text) !important; border: 1px solid var(--rule); border-radius: 14px !important; font-family: var(--ui); }
+.swal-title { color: var(--text) !important; font-weight: 800 !important; font-size: 1.35rem !important; }
+.swal-text { color: var(--muted) !important; }
+.swal-actions { gap: 10px; }
+.swal2-icon.swal2-warning { color: var(--wait); border-color: var(--wait); }
+.swal2-icon.swal2-error { color: var(--due); border-color: var(--due); }
+.swal2-icon.swal2-error [class^='swal2-x-mark-line'] { background-color: var(--due); }
+.swal2-icon.swal2-success { color: var(--paid); border-color: var(--paid); }
+.swal2-icon.swal2-success [class^='swal2-success-line'] { background-color: var(--paid); }
+.swal2-icon.swal2-success .swal2-success-ring { border-color: color-mix(in srgb, var(--paid) 30%, transparent); }
+.swal2-icon.swal2-success [class^='swal2-success-circular-line'] { display: none; }
+.swal-toast { background: var(--panel) !important; color: var(--text) !important; border: 1px solid var(--rule); border-radius: 12px !important; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35) !important; }
+.swal-toast .swal2-title { color: var(--text) !important; font-size: 0.95rem !important; font-weight: 600 !important; }
+.swal2-timer-progress-bar { background: var(--brass) !important; }
+.btn.danger-solid { background: var(--due); border-color: var(--due); color: #1a0705; }

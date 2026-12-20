@@ -1,20 +1,19 @@
 import { useState } from 'react'
 import { signInWithUsername } from '../lib/supabase'
+import { alertError } from '../lib/alerts'
 
 export default function Login() {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
-  const [err, setErr] = useState('')
 
   async function submit(e) {
     e.preventDefault()
     setBusy(true)
-    setErr('')
     try {
       await signInWithUsername(username.trim(), password)
     } catch (ex) {
-      setErr(ex.message)
+      alertError(ex.message, 'Could not sign in')
       setBusy(false)
     }
   }
@@ -47,11 +46,6 @@ export default function Login() {
           <span>Password</span>
           <input type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
         </label>
-        {err && (
-          <p className="error" role="alert">
-            {err}
-          </p>
-        )}
         <button className="btn primary block" disabled={busy}>
           {busy ? 'Signing in…' : 'Sign in'}
         </button>

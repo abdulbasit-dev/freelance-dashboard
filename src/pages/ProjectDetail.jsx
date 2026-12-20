@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ChevronLeft, Pencil, Plus } from 'lucide-react'
 import { useData } from '../lib/data'
 import { useVault } from '../lib/vault'
+import { alertError, confirmDelete, toast } from '../lib/alerts'
 import { supabase } from '../lib/supabase'
 import { decryptText, encryptText } from '../lib/crypto'
 import { fmtDate, hours, money, relDays, today } from '../lib/format'
@@ -377,19 +378,17 @@ function Access({ project, rows }) {
   const { save, remove } = useData()
   const vault = useVault()
   const [pass, setPass] = useState('')
-  const [err, setErr] = useState('')
   const [form, setForm] = useState(null)
   const [shown, setShown] = useState({})
 
   async function unlock(e) {
     e.preventDefault()
-    setErr('')
     const probe = rows.find((r) => r.secret_encrypted)
     if (probe) {
       try {
         await decryptText(pass, probe.secret_encrypted)
       } catch {
-        return setErr('Wrong passphrase.')
+        return alertError('That is not the passphrase you used before.', 'Wrong passphrase')
       }
     }
     vault.unlock(pass)
@@ -409,7 +408,6 @@ function Access({ project, rows }) {
             <span>Vault passphrase</span>
             <input type="password" required minLength={8} value={pass} onChange={(e) => setPass(e.target.value)} autoComplete="off" />
           </label>
-          {err && <p className="error">{err}</p>}
           <button className="btn primary">Unlock</button>
         </form>
       </div>
@@ -422,7 +420,7 @@ function Access({ project, rows }) {
       const v = r.secret_encrypted ? await decryptText(vault.pass, r.secret_encrypted) : ''
       setShown((s) => ({ ...s, [r.id]: v }))
     } catch {
-      alert('Could not decrypt — was this saved with a different passphrase?')
+      alertError('Was this saved with a different passphrase?', 'Could not decrypt')
     }
   }
 
@@ -432,7 +430,7 @@ function Access({ project, rows }) {
       const secret = r.secret_encrypted ? await decryptText(vault.pass, r.secret_encrypted) : ''
       setForm({ ...r, secret })
     } catch {
-      alert('Could not decrypt this entry with the current passphrase.')
+      alertError('Try the passphrase you used when you saved it.', 'Could not decrypt')
     }
   }
 
@@ -474,7 +472,7 @@ function Access({ project, rows }) {
                     const v = await decryptText(vault.pass, r.secret_encrypted)
                     await navigator.clipboard.writeText(v)
                   } catch {
-                    alert('Could not copy.')
+                    alertError('Your browser blocked copying.', 'Could not copy')
                   }
                 }}
               >
@@ -504,14 +502,12 @@ function Access({ project, rows }) {
 function Files({ project, rows }) {
   const { user, save, remove } = useData()
   const [busy, setBusy] = useState(false)
-  const [err, setErr] = useState('')
 
   async function upload(e) {
     const file = e.target.files?.[0]
     e.target.value = ''
     if (!file) return
     setBusy(true)
-    setErr('')
     try {
       const safe = file.name.replace(/[^\w.-]+/g, '_')
       const path = `${user.id}/${project.id}/${Date.now()}-${safe}`
@@ -525,7 +521,7 @@ function Files({ project, rows }) {
         mime_type: file.type || null,
       })
     } catch (ex) {
-      setErr(ex.message)
+      alertError(ex.message, 'Upload failed')
     } finally {
       setBusy(false)
     }
@@ -533,14 +529,15 @@ function Files({ project, rows }) {
 
   async function open(r) {
     const { data, error } = await supabase.storage.from('project-files').createSignedUrl(r.storage_path, 120)
-    if (error) return setErr(error.message)
+    if (error) return alertError(error.message, 'Could not open the file')
     window.open(data.signedUrl, '_blank', 'noopener')
   }
 
   async function del(r) {
-    if (!confirm(`Delete ${r.name}?`)) return
+    if (!(await confirmDelete(`${r.name} will be deleted permanently.`))) return
     await supabase.storage.from('project-files').remove([r.storage_path])
     await remove('project_files', r.id)
+    toast('File deleted')
   }
 
   const size = (n) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`)
@@ -551,7 +548,6 @@ function Files({ project, rows }) {
         {busy ? 'Uploading…' : 'Upload a file (contract, brief, invoice)'}
         <input type="file" hidden onChange={upload} disabled={busy} />
       </label>
-      {err && <p className="error">{err}</p>}
       <div className="rows" style={{ borderTop: 0 }}>
         {rows.length === 0 && <Empty>Keep contracts, briefs and invoices with the project. 50 MB max per file.</Empty>}
         {rows.map((r) => (
