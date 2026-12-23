@@ -5,6 +5,15 @@ import { fmtDate, money, relDays, today } from '../lib/format'
 import { projectFinance, totalsByCurrency } from '../lib/stats'
 import { Empty, PageHeader, StatusBadge } from '../components/ui'
 
+function sinceLast(last, t) {
+  if (!last) return 'No payment received yet'
+  const d = Math.max(0, Math.floor((new Date(t) - new Date(last)) / 864e5))
+  if (d < 1) return 'Last payment today'
+  if (d < 30) return `${d} day${d === 1 ? '' : 's'} since last payment`
+  const m = Math.floor(d / 30.44)
+  return `${m} month${m === 1 ? '' : 's'} since last payment`
+}
+
 export default function Payments() {
   const { payments, projects, change_requests, save } = useData()
   const [tab, setTab] = useState('due')
@@ -20,7 +29,15 @@ export default function Payments() {
   // Balance of a project that has no dated installment yet. It is still money you are owed.
   const open = projects
     .filter((p) => !['cancelled', 'lead'].includes(p.status) && (!proj || p.id === proj))
-    .map((p) => ({ p, left: projectFinance(p, payments, change_requests).unscheduled }))
+    .map((p) => ({
+      p,
+      left: projectFinance(p, payments, change_requests).unscheduled,
+      last: payments
+        .filter((x) => x.project_id === p.id && x.status === 'paid' && x.paid_at)
+        .map((x) => x.paid_at)
+        .sort()
+        .pop(),
+    }))
     .filter((x) => x.left > 0)
   const totals = totalsByCurrency(projects, payments, change_requests)
   const one = proj ? byId[proj] : null
@@ -111,11 +128,11 @@ export default function Payments() {
           )
         })}
         {tab === 'due' &&
-          open.map(({ p, left }) => (
+          open.map(({ p, left, last }) => (
             <div key={p.id} className="row">
               <Link to={`/projects/${p.id}`} className="grow">
                 <strong>{p.title}</strong>
-                <div className="sub">Rest of the price, no payment date set yet</div>
+                <div className="sub">{sinceLast(last, t)}</div>
               </Link>
               <div className="right">
                 <div className="amt">{money(left, p.currency)}</div>
