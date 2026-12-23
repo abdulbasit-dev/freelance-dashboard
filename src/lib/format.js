@@ -66,3 +66,10 @@ export function lastMonths(n) {
   }
   return out
 }
+
+export const titleCase = (s) =>
+  /[A-Z]/.test(String(s))
+    ? String(s)
+    : String(s)
+        .replace(/_/g, ' ')
+        .replace(/\b[a-z]/g, (c) => c.toUpperCase())

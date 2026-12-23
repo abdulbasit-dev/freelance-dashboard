@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Plus } from 'lucide-react'
 import { useData } from '../lib/data'
-import { fmtDate, money, today } from '../lib/format'
+import { fmtDate, money, titleCase, today } from '../lib/format'
 import { projectFinance } from '../lib/stats'
 import { projectFields, STATUSES } from '../lib/forms'
 import { Empty, FormSheet, PageHeader, Progress, StatusBadge } from '../components/ui'
@@ -40,7 +40,7 @@ export default function Projects() {
       <div className="tabs" role="tablist">
         {['all', ...STATUSES].map((s) => (
           <button key={s} role="tab" aria-selected={filter === s} className={filter === s ? 'on' : ''} onClick={() => setFilter(s)}>
-            {s}
+            {titleCase(s)}
             <span className="n">{s === 'all' ? projects.length : projects.filter((p) => p.status === s).length}</span>
           </button>
         ))}

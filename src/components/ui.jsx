@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react'
 import { Monitor, Moon, Sun, X } from 'lucide-react'
 import { getTheme, setTheme } from '../lib/theme'
 import { alertError, confirmDelete, toast } from '../lib/alerts'
+import { titleCase } from '../lib/format'
 
 export function StatusBadge({ s }) {
-  return <span className={`pill ${s}`}>{String(s).replace('_', ' ')}</span>
+  return <span className={`pill ${s}`}>{titleCase(s)}</span>
 }
 
 export function Card({ children, className = '', ...rest }) {
@@ -147,7 +148,7 @@ export function FormSheet({ title, fields, initial, onSave, onClose, onDelete })
             ) : f.type === 'select' ? (
               <select value={v[f.name]} onChange={(e) => set(f.name, e.target.value)} required={f.required}>
                 {f.options.map((o) => {
-                  const opt = typeof o === 'string' ? { value: o, label: o } : o
+                  const opt = typeof o === 'string' ? { value: o, label: titleCase(o) } : o
                   return (
                     <option key={opt.value} value={opt.value}>
                       {opt.label}
