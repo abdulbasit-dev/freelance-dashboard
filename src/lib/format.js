@@ -3,6 +3,7 @@ export function money(n, cur = 'USD') {
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
       currency: cur,
+      minimumFractionDigits: 0,
       maximumFractionDigits: cur === 'IQD' ? 0 : 2,
     }).format(Number(n) || 0)
   } catch {
