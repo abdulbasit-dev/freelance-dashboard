@@ -64,6 +64,7 @@ export default function Dashboard() {
               <strong>{p.title}</strong>
               <div className={`sub ${f.overdue ? 'due-text' : ''}`}>
                 {f.overdue ? `${money(f.overdue, c)} is overdue. ` : ''}
+                {p.brought_by ? `Brought by ${p.brought_by}. ` : ''}
                 {money(f.paid, c)} received of {money(f.total, c)}
               </div>
             </div>

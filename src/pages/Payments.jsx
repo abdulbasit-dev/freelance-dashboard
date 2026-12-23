@@ -2,10 +2,11 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useData } from '../lib/data'
 import { fmtDate, money, relDays, today } from '../lib/format'
+import { projectFinance, totalsByCurrency } from '../lib/stats'
 import { Empty, PageHeader, StatusBadge } from '../components/ui'
 
 export default function Payments() {
-  const { payments, projects, save } = useData()
+  const { payments, projects, change_requests, save } = useData()
   const [tab, setTab] = useState('due')
   const byId = useMemo(() => Object.fromEntries(projects.map((p) => [p.id, p])), [projects])
   const t = today()
@@ -14,6 +15,18 @@ export default function Payments() {
   const due = live.filter((p) => p.status === 'pending').sort((a, b) => (a.due_date || '9999').localeCompare(b.due_date || '9999'))
   const paid = live.filter((p) => p.status === 'paid').sort((a, b) => (b.paid_at || '').localeCompare(a.paid_at || ''))
   const list = tab === 'due' ? due : paid
+
+  // Balance of a project that has no dated installment yet. It is still money you are owed.
+  const open = projects
+    .filter((p) => !['cancelled', 'lead'].includes(p.status))
+    .map((p) => ({ p, left: projectFinance(p, payments, change_requests).unscheduled }))
+    .filter((x) => x.left > 0)
+  const totals = totalsByCurrency(projects, payments, change_requests)
+  const stillToReceive =
+    Object.entries(totals)
+      .filter(([, v]) => v.remaining > 0)
+      .map(([c, v]) => money(v.remaining, c))
+      .join(' and ') || 'Nothing yet'
 
   const sumBy = (rows) =>
     Object.entries(
@@ -31,8 +44,8 @@ export default function Payments() {
       <PageHeader title="Money" />
       <div className="figs">
         <div className="fig wait">
-          <b>{sumBy(due)}</b>
-          <span>Waiting to be paid, {due.length} installment{due.length === 1 ? '' : 's'}</span>
+          <b>{stillToReceive}</b>
+          <span>Still to receive</span>
         </div>
         <div className="fig good">
           <b>{sumBy(paid)}</b>
@@ -54,7 +67,9 @@ export default function Payments() {
       </div>
 
       <div className="rows" style={{ borderTop: 0 }}>
-        {list.length === 0 && <Empty>{tab === 'due' ? 'No pending payments.' : 'No payments received yet.'}</Empty>}
+        {list.length === 0 && (tab !== 'due' || open.length === 0) && (
+          <Empty>{tab === 'due' ? 'Everything is paid.' : 'No payments received yet.'}</Empty>
+        )}
         {list.map((r) => {
           const p = byId[r.project_id]
           const late = r.status === 'pending' && r.due_date && r.due_date < t
@@ -79,6 +94,21 @@ export default function Payments() {
             </div>
           )
         })}
+        {tab === 'due' &&
+          open.map(({ p, left }) => (
+            <div key={p.id} className="row">
+              <Link to={`/projects/${p.id}`} className="grow">
+                <strong>{p.title}</strong>
+                <div className="sub">Rest of the price, no payment date set yet</div>
+              </Link>
+              <div className="right">
+                <div className="amt">{money(left, p.currency)}</div>
+              </div>
+              <Link to={`/projects/${p.id}`} className="btn small">
+                Open
+              </Link>
+            </div>
+          ))}
       </div>
     </>
   )

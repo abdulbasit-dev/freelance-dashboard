@@ -51,7 +51,7 @@ export default function Projects() {
         {list.map((p) => {
           const f = projectFinance(p, payments, change_requests)
           const client = cById[p.client_id]
-          const who = [client?.name, p.brought_by ? `via ${p.brought_by}` : null].filter(Boolean).join(', ')
+          const who = [client && client.name !== p.title ? client.name : null, p.brought_by ? `Brought by ${p.brought_by}` : null].filter(Boolean).join(', ')
           return (
             <Link key={p.id} to={`/projects/${p.id}`} className="prow">
               <div style={{ minWidth: 0 }}>

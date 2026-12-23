@@ -29,11 +29,15 @@ export default function Clients() {
             <div key={c.id} className="row clickable" onClick={() => setForm(c)}>
               <div className="grow">
                 <strong>{c.name}</strong>
-                <div className="sub">{[c.company, c.email, c.phone].filter(Boolean).join(', ') || 'No contact details'}</div>
+                <div className="sub">
+                  {[mine[0]?.brought_by ? `Brought by ${[...new Set(mine.map((p) => p.brought_by).filter(Boolean))].join(', ')}` : null, c.email, c.phone]
+                    .filter(Boolean)
+                    .join(', ') || 'No contact details'}
+                </div>
               </div>
               <div className="right">
                 <div className="amt">{Object.entries(totals).map(([cur, v]) => money(v, cur)).join(' and ') || '0'}</div>
-                <div className="sub">{mine.length} project{mine.length === 1 ? '' : 's'}</div>
+                {mine.length > 1 && <div className="sub">{mine.length} projects</div>}
               </div>
             </div>
           )
