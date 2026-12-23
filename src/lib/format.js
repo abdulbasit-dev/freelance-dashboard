@@ -1,4 +1,5 @@
 export function money(n, cur = 'USD') {
+  if (cur === 'IQD') return `${Math.round(Number(n) || 0).toLocaleString('en-US')} IQD`
   try {
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
@@ -12,6 +13,7 @@ export function money(n, cur = 'USD') {
 }
 
 export function money0(n, cur = 'USD') {
+  if (cur === 'IQD') return `${Math.round(Number(n) || 0).toLocaleString('en-US')} IQD`
   try {
     return new Intl.NumberFormat('en-US', { style: 'currency', currency: cur, maximumFractionDigits: 0 }).format(Number(n) || 0)
   } catch {

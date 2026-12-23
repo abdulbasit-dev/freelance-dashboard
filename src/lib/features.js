@@ -18,7 +18,7 @@ export const LIVE = [
     items: [
       { icon: Wallet, name: 'Payment installments', text: 'Split a price into deposits and milestones, mark each one paid, and always see what is left to receive.' },
       { icon: BellRing, name: 'Overdue payments', text: 'Late installments turn red and move to the top of Home and Money.' },
-      { icon: Coins, name: 'Several currencies', text: 'USD, IQD and EUR are totaled separately and never mixed.' },
+      { icon: Coins, name: 'Several currencies', text: 'USD and IQD are totaled separately and never mixed.' },
       { icon: ChartColumn, name: 'Income and hourly rate', text: 'A six-month income chart, and what each project really earns per hour once you log your time.' },
     ],
   },

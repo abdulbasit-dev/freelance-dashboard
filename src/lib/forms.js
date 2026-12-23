@@ -1,4 +1,4 @@
-export const CURRENCIES = ['USD', 'IQD', 'EUR']
+export const CURRENCIES = ['USD', 'IQD']
 export const STATUSES = ['lead', 'active', 'review', 'delivered', 'support', 'paused', 'cancelled']
 export const SOURCES = [
   { value: 'direct', label: 'Direct client' },
