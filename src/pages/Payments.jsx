@@ -8,25 +8,29 @@ import { Empty, PageHeader, StatusBadge } from '../components/ui'
 export default function Payments() {
   const { payments, projects, change_requests, save } = useData()
   const [tab, setTab] = useState('due')
+  const [proj, setProj] = useState('')
   const byId = useMemo(() => Object.fromEntries(projects.map((p) => [p.id, p])), [projects])
   const t = today()
 
-  const live = payments.filter((p) => byId[p.project_id] && byId[p.project_id].status !== 'cancelled')
+  const live = payments.filter((p) => byId[p.project_id] && byId[p.project_id].status !== 'cancelled' && (!proj || p.project_id === proj))
   const due = live.filter((p) => p.status === 'pending').sort((a, b) => (a.due_date || '9999').localeCompare(b.due_date || '9999'))
   const paid = live.filter((p) => p.status === 'paid').sort((a, b) => (b.paid_at || '').localeCompare(a.paid_at || ''))
   const list = tab === 'due' ? due : paid
 
   // Balance of a project that has no dated installment yet. It is still money you are owed.
   const open = projects
-    .filter((p) => !['cancelled', 'lead'].includes(p.status))
+    .filter((p) => !['cancelled', 'lead'].includes(p.status) && (!proj || p.id === proj))
     .map((p) => ({ p, left: projectFinance(p, payments, change_requests).unscheduled }))
     .filter((x) => x.left > 0)
   const totals = totalsByCurrency(projects, payments, change_requests)
-  const stillToReceive =
-    Object.entries(totals)
-      .filter(([, v]) => v.remaining > 0)
-      .map(([c, v]) => money(v.remaining, c))
-      .join(' and ') || 'Nothing yet'
+  const one = proj ? byId[proj] : null
+  const stillToReceive = one
+    ? money(projectFinance(one, payments, change_requests).remaining, one.currency)
+    : Object.entries(totals)
+        .filter(([, v]) => v.remaining > 0)
+        .map(([c, v]) => money(v.remaining, c))
+        .join(' and ') || 'Nothing yet'
+  const choices = projects.filter((p) => p.status !== 'cancelled').sort((a, b) => a.title.localeCompare(b.title))
 
   const sumBy = (rows) =>
     Object.entries(
@@ -41,7 +45,19 @@ export default function Payments() {
 
   return (
     <>
-      <PageHeader title="Money" />
+      <PageHeader
+        title="Money"
+        right={
+          <select className="filter" value={proj} onChange={(e) => setProj(e.target.value)} aria-label="Filter by project">
+            <option value="">All projects</option>
+            {choices.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.title}
+              </option>
+            ))}
+          </select>
+        }
+      />
       <div className="figs">
         <div className="fig wait">
           <b>{stillToReceive}</b>
