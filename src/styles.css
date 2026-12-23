@@ -329,3 +329,6 @@ h4 { font-size: 1rem; }
 .swal-toast .swal2-title { color: var(--text) !important; font-size: 0.95rem !important; font-weight: 600 !important; }
 .swal2-timer-progress-bar { background: var(--brass) !important; }
 .btn.danger-solid { background: var(--due); border-color: var(--due); color: #1a0705; }
+
+.home { max-width: 720px; }
+.home-note { color: var(--muted); font-size: 0.92rem; margin-top: 28px; }
