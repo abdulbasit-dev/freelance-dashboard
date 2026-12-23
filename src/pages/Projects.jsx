@@ -46,27 +46,32 @@ export default function Projects() {
         ))}
       </div>
 
-      <div>
-        {list.length === 0 && <Empty>{projects.length ? 'No project matches. Clear the search or pick another status.' : 'No projects yet. Choose New project to add your first one.'}</Empty>}
+      {list.length === 0 && <Empty>{projects.length ? 'No project matches. Clear the search or pick another status.' : 'No projects yet. Choose New project to add your first one.'}</Empty>}
+      <div className="pgrid">
         {list.map((p) => {
           const f = projectFinance(p, payments, change_requests)
           const client = cById[p.client_id]
           const who = [client && client.name !== p.title ? client.name : null, p.brought_by ? `Brought by ${p.brought_by}` : null].filter(Boolean).join(', ')
+          const done = f.remaining <= 0
           return (
-            <Link key={p.id} to={`/projects/${p.id}`} className="prow">
-              <div style={{ minWidth: 0 }}>
-                <div className="t">{p.title}</div>
-                <div className="sub">
-                  {who || 'No client yet'}
-                  {p.started_at ? `, started ${fmtDate(p.started_at)}` : ''}
+            <Link key={p.id} to={`/projects/${p.id}`} className="pcard">
+              <div className="pcard-top">
+                <div style={{ minWidth: 0 }}>
+                  <div className="t">{p.title}</div>
+                  <div className="sub">{who || 'No client yet'}</div>
                 </div>
+                <StatusBadge s={p.status} />
               </div>
-              <StatusBadge s={p.status} />
-              <div className="money">
-                <span>{money(f.paid, p.currency)} of {money(f.total, p.currency)}</span>
-                <span className={`left ${f.overdue ? 'due' : ''}`}>{f.remaining > 0 ? `${money(f.remaining, p.currency)} left` : 'Paid in full'}</span>
+              <div className="pcard-money">
+                <strong>{money(f.paid, p.currency)}</strong>
+                <span>of {money(f.total, p.currency)}</span>
+                <em>{Math.round(f.pct)}%</em>
               </div>
               <Progress pct={f.pct} />
+              <div className="pcard-foot">
+                <span className={done ? 'ok' : f.overdue ? 'due' : 'left'}>{done ? 'Paid in full' : `${money(f.remaining, p.currency)} left`}</span>
+                <span>{p.started_at ? `Started ${fmtDate(p.started_at)}` : ''}</span>
+              </div>
             </Link>
           )
         })}
