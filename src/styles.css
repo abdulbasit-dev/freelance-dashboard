@@ -332,3 +332,37 @@ h4 { font-size: 1rem; }
 
 .home { max-width: 720px; }
 .home-note { color: var(--muted); font-size: 0.92rem; margin-top: 28px; }
+
+/* Home cards */
+.home { max-width: none; }
+.hgrid { display: grid; gap: 12px; grid-template-columns: repeat(2, 1fr); margin-bottom: 12px; }
+@media (min-width: 1100px) { .hgrid { grid-template-columns: repeat(3, 1fr); } .hgrid.two { grid-template-columns: repeat(2, 1fr); } }
+.hgrid.two { grid-template-columns: 1fr; }
+@media (min-width: 900px) { .hgrid.two { grid-template-columns: repeat(2, 1fr); } }
+.hcard { background: var(--panel); border: 1px solid var(--rule); border-radius: 12px; box-shadow: 0 1px 0 rgba(255, 255, 255, 0.02), 0 8px 24px rgba(0, 0, 0, 0.14); min-width: 0; }
+a.hcard { transition: border-color 0.15s; }
+a.hcard:hover { border-color: color-mix(in srgb, var(--brass) 50%, var(--rule)); }
+.hstat { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 18px 18px 16px; }
+.hstat-text { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.hstat-label { color: var(--muted); font-size: 0.9rem; font-weight: 500; }
+.hstat-value { font-size: clamp(1.5rem, 4.6vw, 1.9rem); font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.hstat-note { color: var(--muted); font-size: 0.82rem; }
+.hstat-icon { flex: none; width: 46px; height: 46px; border-radius: 10px; display: grid; place-items: center; color: var(--tone); background: color-mix(in srgb, var(--tone) 16%, transparent); }
+.hstat-icon svg { width: 22px; height: 22px; }
+.hcard-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 18px; border-bottom: 1px solid var(--rule); }
+.hcard-head h2 { font-size: 1.05rem; font-weight: 700; }
+.hlist { padding: 4px 18px 8px; }
+.hrow { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 13px 0; border-bottom: 1px solid var(--rule); }
+.hrow:last-child { border-bottom: 0; }
+.hrow .amt { font-weight: 700; font-variant-numeric: tabular-nums; }
+.hrow .right { text-align: right; }
+.paid-text { color: var(--paid); }
+
+@media (max-width: 559px) {
+  .hstat { flex-direction: column; justify-content: flex-start; gap: 10px; padding: 14px; }
+  .hstat-icon { order: -1; }
+  .hstat-icon { width: 36px; height: 36px; border-radius: 9px; }
+  .hstat-icon svg { width: 18px; height: 18px; }
+  .hstat-value { font-size: 1.4rem; }
+  .hstat-label { font-size: 0.84rem; }
+}
