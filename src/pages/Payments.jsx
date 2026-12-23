@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { CheckCircle2, Wallet } from 'lucide-react'
 import { useData } from '../lib/data'
 import { fmtDate, money, relDays, today } from '../lib/format'
 import { projectFinance, totalsByCurrency } from '../lib/stats'
-import { Empty, PageHeader, StatusBadge } from '../components/ui'
+import { PageHeader, StatusBadge } from '../components/ui'
 
 function sinceLast(last, t) {
   if (!last) return 'No payment received yet'
@@ -101,7 +102,22 @@ export default function Payments() {
 
       <div className="rows" style={{ borderTop: 0 }}>
         {list.length === 0 && (tab !== 'due' || open.length === 0) && (
-          <Empty>{tab === 'due' ? 'Everything is paid.' : 'No payments received yet.'}</Empty>
+          <div className="blank">
+            <span className="blank-icon">{tab === 'due' ? <CheckCircle2 /> : <Wallet />}</span>
+            <strong>{tab === 'due' ? 'All paid up' : 'No payments received yet'}</strong>
+            <p>
+              {tab === 'due'
+                ? one
+                  ? `Nothing left to collect for ${one.title}.`
+                  : 'There is nothing left to collect on any project.'
+                : one
+                  ? `No payment has been recorded for ${one.title}.`
+                  : 'Payments you mark as paid will show up here.'}
+            </p>
+            <button className="btn small" onClick={() => setTab(tab === 'due' ? 'paid' : 'due')}>
+              {tab === 'due' ? 'See received payments' : 'See what to collect'}
+            </button>
+          </div>
         )}
         {list.map((r) => {
           const p = byId[r.project_id]
